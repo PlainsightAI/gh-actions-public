@@ -58,11 +58,36 @@ on:
       ignore_cves:
         description: >-
           Comma-separated CVE/GHSA IDs to ignore. Merged into a temporary
-          Grype config passed via --config (the repo's own .grype.yaml is
-          read but never modified). Empty by default; pass IDs explicitly to
-          suppress transitive-dependency CVEs that have no upstream fix yet.
+          Grype config passed via --config (the repo's own .grype.yaml is read
+          but never modified). Defaults to the two ffmpeg Criticals described
+          below, so a consumer that needs nothing else passes nothing. An
+          explicit value REPLACES this default rather than merging with it, so
+          a caller suppressing an extra ID must repeat the ffmpeg ones.
         required: false
         type: string
+        # TEMPORARY, fleet-wide. ffmpeg is never a direct dependency anywhere in
+        # the fleet -- it arrives bundled inside wheels we pin: 8.1.1 via
+        # `av~=17.1.0`, 8.1.3 via `av~=18.1.1`, 9.0.2 via
+        # `opencv-python-headless~=5.1.0.95`. Both CVEs are fixed in ffmpeg 9.1,
+        # which no published wheel ships yet (5.1.0.95 is the newest
+        # opencv-python-headless on PyPI), so no bump clears them and
+        # `--fail-on critical` holds every consumer red indefinitely. On
+        # 2026-12-06 that was 13 of the 14 public filters; the one green repo,
+        # filter-event-sink, was green only because it already passed these two
+        # IDs by hand. Every Critical we inspected (openfilter, filter-crop,
+        # filter-event-sink) was one of these two and nothing else.
+        #
+        # A permanently red scan is worse than no scan: it teaches everyone to
+        # stop reading it, and the gate stops protecting the findings that are
+        # actionable. So this is not "fixed", it is deferred -- defaulting here
+        # rather than in 43 callers keeps the retirement a one-line change.
+        #
+        # Re-check whenever those pins move. Grype prints the installed version
+        # it matched, so the scan output itself says when the bundled ffmpeg has
+        # reached 9.1: drop that ID then, and the whole default once both are
+        # gone. PR #30 retired the previous default (CVE-2026-40962) exactly
+        # that way.
+        default: 'CVE-2026-135736,CVE-2026-135743'
       gcloud_auth:
         description: Enable GCloud auth for private dependency installation (premium/private filters)
         required: false
