@@ -782,8 +782,13 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "GH_BOT_USER_PAT not provided, skipping docs sync dispatch."
-            exit 0
+            # Fail, do not skip. This job runs after the wheel and the image are
+            # already published, so failing here blocks nothing -- it only marks
+            # the run. Exiting 0 instead made every release of a caller that
+            # forgot this secret publish artifacts and no docs, green, for a
+            # month (13 of the 14 public filters, through the 2026-11-24 wave).
+            echo "::error::GH_BOT_USER_PAT was not passed by the caller, so the docs sync was not dispatched and the docs for this release were NOT published. Fix: in this repository's .github/workflows/create-release.yaml, add a GH_BOT_USER_PAT entry to the secrets: block of the job that calls this workflow, mapped to the organization secret of the same name. That secret has ALL visibility, so a public repository can read it."
+            exit 1
           fi
 
           gh api repos/PlainsightAI/gh-actions/dispatches \
